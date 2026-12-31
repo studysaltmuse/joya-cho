@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>除夜帖（Joya-chō）— 108の鐘を撞いて集める</title>
-<meta name="description" content="除夜の鐘を108回撞き、六根×好悪平×浄穢×三世の108の煩悩を一つずつ手放していく帖。余韻を待つ静けさの連なり、満願の記録、位つき。">
+<meta name="description" content="除夜の鐘を108回撞き、六根×好悪平×浄穢×三世の108の煩悩を一つずつ手放していく帖。余韻を待つ静けさの連なり、六根ごとの煩悩の札棚、満願の記録、位つき。">
 <meta name="theme-color" content="#141a2e">
 <style>
 :root{
@@ -94,6 +94,26 @@ label{font-size:14px;color:var(--paper-dim)}
 .formula{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:19px;text-align:center;
   padding:14px;background:var(--night-2);border-radius:var(--r-m);border:1px solid var(--line);
   font-variant-numeric:tabular-nums}
+.shelf-panel{margin-top:16px}
+.shelf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:12px}
+@media(max-width:760px){.shelf-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){.shelf-grid{grid-template-columns:1fr}}
+.shelf{background:var(--night-2);border:1px solid var(--line);border-radius:var(--r-m);padding:12px}
+.shelf-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+.shelf-head h3{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:19px;margin:0}
+.shelf-count{font-size:13px;color:var(--paper-dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.shelf-count.done{color:var(--bronze);font-weight:700}
+.fuda-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.fuda{min-height:52px;padding:4px 1px;border-radius:4px 4px 8px 8px;font-family:inherit;
+  font-size:12px;line-height:1.35;text-align:center}
+button.fuda{cursor:pointer;background:var(--paper);color:var(--ink-on-paper);
+  border:1px solid var(--bronze-deep);border-top:5px solid var(--verm);
+  transition:border-color .15s ease,transform .1s ease}
+button.fuda:hover{border-color:var(--bronze)}
+button.fuda:active{transform:translateY(1px)}
+button.fuda[aria-current="true"]{outline:3px solid var(--bronze);outline-offset:1px}
+span.fuda{display:flex;align-items:center;justify-content:center;
+  background:transparent;color:var(--paper-dim);border:1px dashed var(--line)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;align-items:start}
 @media(max-width:760px){.grid2{grid-template-columns:1fr}}
 footer{padding:0 0 36px;text-align:center;color:var(--paper-dim);font-size:14px}
@@ -170,6 +190,12 @@ footer a{color:var(--bronze);display:inline-block;min-height:48px;padding:12px 8
     </section>
   </div>
 
+  <section class="panel shelf-panel" aria-labelledby="shelfTitle">
+    <h2 id="shelfTitle">煩悩の札棚</h2>
+    <p class="bonno-meta" style="margin:0">撞いた煩悩は札になって、六根の棚に並びます。札を押すとその煩悩を読み返せます。札の字は「好悪平・浄穢・三世」の頭文字です。</p>
+    <div class="shelf-grid" id="shelfGrid"></div>
+  </section>
+
   <div class="grid2">
     <section class="panel" aria-labelledby="formulaTitle">
       <h2 id="formulaTitle">108の内訳</h2>
@@ -218,6 +244,12 @@ function buildBonno(){
 const BONNO=buildBonno();
 function bonnoTitle(b){return b.root+"が"+b.verb+"、"+b.feeling+"ものへの執着";}
 function bonnoMeta(b){return "六根の「"+b.root+"」・"+b.feeling+"・"+b.purity+"・"+b.time;}
+function fudaLabel(b){return b.feeling[0]+"・"+b.purity[0]+"・"+b.time[0];}
+function shelfFor(rootName){
+  const out=[];
+  BONNO.forEach((b,i)=>{if(b.root===rootName)out.push(i);});
+  return out;
+}
 const RESONANCE_MS=3600;
 function judgeCalm(lastRingAt,now){
   if(!lastRingAt)return true;
@@ -390,7 +422,43 @@ function render(){
     }
     hb.appendChild(ul);
   }
+  renderShelf();
   renderBonno();
+}
+
+function renderShelf(){
+  const grid=$("shelfGrid");grid.innerHTML="";
+  for(const r of ROOTS){
+    const idxs=shelfFor(r.name);
+    const got=idxs.filter(i=>i<state.count).length;
+    const shelf=document.createElement("div");shelf.className="shelf";
+    const head=document.createElement("div");head.className="shelf-head";
+    const h=document.createElement("h3");h.textContent=r.name+"の棚";
+    const c=document.createElement("span");
+    c.className="shelf-count"+(got===idxs.length?" done":"");
+    c.textContent=got===idxs.length?"18枚そろいました":got+" / "+idxs.length+" 枚";
+    head.append(h,c);shelf.appendChild(head);
+    const fg=document.createElement("div");fg.className="fuda-grid";
+    for(const i of idxs){
+      const b=BONNO[i];
+      if(i<state.count){
+        const btn=document.createElement("button");btn.type="button";btn.className="fuda";
+        btn.textContent=fudaLabel(b);
+        btn.setAttribute("aria-label",(i+1)+"撞目："+bonnoTitle(b)+"（"+bonnoMeta(b)+"）を読み返す");
+        btn.setAttribute("aria-current",String(reviewIndex===i));
+        btn.addEventListener("click",()=>{
+          reviewIndex=i;$("reviewSel").value=String(i);renderBonno();renderShelf();
+          $("bonnoTitle").scrollIntoView({block:"nearest"});
+        });
+        fg.appendChild(btn);
+      }else{
+        const sp=document.createElement("span");sp.className="fuda";sp.textContent="？";
+        sp.setAttribute("aria-hidden","true");
+        fg.appendChild(sp);
+      }
+    }
+    shelf.appendChild(fg);grid.appendChild(shelf);
+  }
 }
 
 $("ringBtn").addEventListener("click",()=>{
@@ -434,7 +502,7 @@ $("soundBtn").addEventListener("click",()=>{
 
 $("reviewSel").addEventListener("change",e=>{
   reviewIndex=Number(e.target.value);
-  renderBonno();
+  renderBonno();renderShelf();
 });
 
 $("copyBtn").addEventListener("click",async()=>{
